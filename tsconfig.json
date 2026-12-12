@@ -11,6 +11,8 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "verbatimModuleSyntax": true,
+    "declaration": true,
+    "isolatedDeclarations": true,
     "skipLibCheck": true,
     "noEmit": true
   },

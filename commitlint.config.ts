@@ -1,5 +1,7 @@
 import type { UserConfig } from "@commitlint/types";
 
-export default {
+const config: UserConfig = {
   extends: ["@commitlint/config-conventional"],
-} satisfies UserConfig;
+};
+
+export default config;
