@@ -8,7 +8,7 @@ Two features: `auth` (register, login, session lookup) and `todos` (create, list
 
 ```
 src/
-  main.ts                  config, then runMain: container start, app, listen, graceful stop (a second signal forces exit)
+  main.ts                  config, then `start({ signal })` with a `server` factory that listens; `await using` stops the server before the database closes
   bootstrap/
     container.ts           createRegistry(config), types AppRegistry and AppContainer
     modules/               core, db: shared modules
@@ -50,7 +50,7 @@ Dependencies point inward: presentation and infrastructure import application an
 - The container holds singletons. Per-request values (user id, request id, child logger) are method arguments derived per request, never container keys; `requireUser` shows the pattern: it derives `userId` and handlers pass it to `execute(userId, ...)`.
 - `shared/presentation/auth-guard.ts`: `.use(requireUser(currentUser))` answers anonymous requests with 401 before the body is parsed or validated, and gives handlers a typed `userId`.
 - `reply(status, result)` (200) and `created(status, result)` (201) map a use case `Result` to a response. A route declares `response` schemas for the codes it returns (`ErrorBody` for errors), and the compiler rejects a use case error whose status the route does not declare. Eden's types then hold only reachable codes, and 422 is `{ error, message }`.
-- `main.ts` hands the registry to `runMain` from `@elysian/di/main`, which registers SIGTERM/SIGINT before `start({ signal })` (runs the `Database.migrate` migrations). The first signal aborts the signal: a start in progress rolls back and exits 0, a running app is stopped by the function `main.ts` returns (it stops serving), then `c[Symbol.asyncDispose]()` runs. A second signal exits 1 immediately; a failed start or stop is logged and exits 1.
+- `main.ts` registers SIGTERM/SIGINT (the first signal removes both handlers, so a second one of either kind ends the process), then starts the registry (runs the `Database.migrate` migrations) plus a last `server` factory that listens and `defer`s `stop()`. A signal during start rejects with `ContainerError` code `aborted` and rolls back (exit 1); a failed start rolls back and exits 1. After listening, the first signal ends the wait and `await using` disposes newest first: the server stops, then the database closes. A second signal gets the OS default and ends the process at once.
 - Tests: unit tests call `new UseCase({ ...fakes })` with no container. The e2e tests override keys with `b.override("passwordHasher", fake)` on the registry before `.start()`, including a plain-object `currentUser` fake. `eden.test.ts` drives the app with `treaty(app)` from `@elysia/eden` (in-process, no server); its never-called `edenTypeCases` pins the client types: a wrong body, a missing field or an unknown route is a compile error, checked by `bun run typecheck`.
 
 ## Add a use case

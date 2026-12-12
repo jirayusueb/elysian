@@ -1,11 +1,10 @@
-// Preload for main.test.ts: migrations that never finish, so stop stays waiting on start()
-// and only a second signal can end the process.
+// Preload for main.test.ts: migrations that ignore the start signal, so start() stays pending
+// and only a second signal (the OS default) can end the process.
 import { Database } from "../../src/shared/infrastructure/database";
 
 Database.prototype.migrate = async function () {
-  if (process.listenerCount("SIGTERM") === 0)
-    throw new Error("SIGTERM handler registered after start()");
-  process.once("SIGTERM", () => console.log("got SIGTERM"));
+  // Emitted in the same dispatch as main's handler: once printed, the first stop has happened.
+  process.once("SIGTERM", () => console.log("stop requested"));
   console.log("init started");
   await Promise.withResolvers<void>().promise;
 };

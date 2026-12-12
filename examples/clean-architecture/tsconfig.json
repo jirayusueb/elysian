@@ -4,8 +4,7 @@
     "isolatedDeclarations": false,
     "declaration": false,
     "paths": {
-      "@elysian/di": ["../../packages/di/src/index.ts"],
-      "@elysian/di/main": ["../../packages/di/src/main.ts"]
+      "@elysian/di": ["../../packages/di/src/index.ts"]
     }
   },
   "include": ["src", "tests"]

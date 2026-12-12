@@ -23,9 +23,15 @@ async function readUntil(
   return out;
 }
 
+async function drain(stream: ReadableStream<Uint8Array>): Promise<string> {
+  let out = "";
+  for await (const chunk of stream) out += new TextDecoder().decode(chunk);
+  return out;
+}
+
 // Runs the real entry point: init before listen, the logged port, the body limit and SIGTERM.
 test("main serves, caps bodies and exits cleanly on SIGTERM", async () => {
-  const server = spawnMain();
+  const server = spawnMain(["--preload", "./tests/e2e/order-log.ts"]);
   try {
     const out = await readUntil(server.stdout, /listening on :\d+/);
     const port = Number(/listening on :(\d+)/.exec(out)![1]);
@@ -49,16 +55,19 @@ test("main serves, caps bodies and exits cleanly on SIGTERM", async () => {
     expect(huge.status).toBe(413);
     server.kill("SIGTERM");
     expect(await server.exited).toBe(0);
+    const rest = await drain(server.stdout);
+    expect(rest.indexOf("server stopped")).toBeGreaterThanOrEqual(0);
+    expect(rest.indexOf("server stopped")).toBeLessThan(
+      rest.indexOf("db closed"),
+    );
   } finally {
     server.kill("SIGKILL");
   }
 });
 
-test("an init that fails while stopping is logged and exits 1", async () => {
+test("a failing init exits 1 with the cause in stderr", async () => {
   const server = spawnMain(["--preload", "./tests/e2e/failing-init.ts"]);
   try {
-    await readUntil(server.stdout, /init started/);
-    server.kill("SIGTERM");
     expect(await server.exited).toBe(1);
     expect(await new Response(server.stderr).text()).toContain(
       "migration failed",
@@ -68,45 +77,30 @@ test("an init that fails while stopping is logged and exits 1", async () => {
   }
 });
 
-test("a second signal while stopping forces exit 1", async () => {
-  const server = spawnMain(["--preload", "./tests/e2e/hung-init.ts"]);
-  try {
-    await readUntil(server.stdout, /init started/);
-    server.kill("SIGTERM");
-    await readUntil(server.stdout, /got SIGTERM/); // the first stop has started
-    server.kill("SIGTERM");
-    expect(await server.exited).toBe(1);
-  } finally {
-    server.kill("SIGKILL");
-  }
-});
-
-test("SIGTERM during init disposes and never starts listening", async () => {
-  const server = spawnMain(["--preload", "./tests/e2e/slow-init.ts"]);
-  try {
-    await readUntil(server.stdout, /init started/);
-    server.kill("SIGTERM");
-    let rest = "";
-    for await (const chunk of server.stdout)
-      rest += new TextDecoder().decode(chunk);
-    expect(await server.exited).toBe(0);
-    expect(rest).not.toContain("listening");
-  } finally {
-    server.kill("SIGKILL");
-  }
-});
-
-test("an init that honors the abort signal stops silently with exit 0", async () => {
+test("SIGTERM during an init that honors the signal rolls back and exits non-zero", async () => {
   const server = spawnMain(["--preload", "./tests/e2e/honoring-init.ts"]);
   try {
     await readUntil(server.stdout, /init started/);
     server.kill("SIGTERM");
-    let rest = "";
-    for await (const chunk of server.stdout)
-      rest += new TextDecoder().decode(chunk);
-    expect(await server.exited).toBe(0);
-    expect(await new Response(server.stderr).text()).toBe("");
-    expect(rest).not.toContain("listening");
+    expect(await server.exited).not.toBe(0);
+    expect(await new Response(server.stderr).text()).toContain(
+      'ContainerError: aborted "db"',
+    );
+    expect(await drain(server.stdout)).not.toContain("listening");
+  } finally {
+    server.kill("SIGKILL");
+  }
+});
+
+test("a second signal of another kind ends an init that ignores the signal", async () => {
+  const server = spawnMain(["--preload", "./tests/e2e/hung-init.ts"]);
+  try {
+    await readUntil(server.stdout, /init started/);
+    server.kill("SIGTERM");
+    await readUntil(server.stdout, /stop requested/);
+    server.kill("SIGINT");
+    await server.exited;
+    expect(server.signalCode).toBe("SIGINT");
   } finally {
     server.kill("SIGKILL");
   }
