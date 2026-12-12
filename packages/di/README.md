@@ -35,7 +35,6 @@ A class takes one deps object, and its property names are the keys it reads (`{ 
 
 ```ts
 import { Registry } from "@elysian/di";
-import { runMain } from "@elysian/di/main";
 
 const clockModule = new Registry().value("clock", {
   now: () => new Date().toISOString(),
@@ -51,14 +50,14 @@ const app = new Registry()
         `${greeting} at ${clock.now()}`,
   );
 
-// starts, serves, and on SIGTERM or SIGINT disposes newest first and exits
-await runMain(app, ({ hello }) => console.log(hello())); // Ctrl-C to stop
+await using container = await app.start(); // disposes newest first at scope exit
+console.log(container.hello());
 ```
 
 ## Terms
 
 - **Registry**: the immutable list of providers to build; each method returns a new registry.
-- **Container**: the started, frozen object with one read-only property per key (a string literal naming one dependency). Its `[Symbol.asyncDispose]` is not enumerable: a spread or `ContainerOf` drops the disposer. `serve` gets the container, but `run` disposes for you.
+- **Container**: the started, frozen object with one read-only property per key (a string literal naming one dependency). Its `[Symbol.asyncDispose]` is not enumerable: a spread or `ContainerOf` drops the disposer. Only the code that started it can dispose it.
 - **Provider**: one `value`, `class` or `factory` entry that produces the value for a key; it takes one **deps object**.
 - **Needs**: keys a registry's providers read that no earlier provider gives, plus the keys you declare.
 - **Module**: a `new Registry()` meant to be added to a host registry with `include`.
@@ -170,95 +169,55 @@ const slim = new Registry().factory("db", (): DbPort => new Database());
 slim.override("db", { query: () => "fake" });
 ```
 
-To start several containers in a test, collect them as `AsyncDisposable[]` (a container is keys plus disposal) and dispose them newest first in an `afterEach` hook.
+To test an entry point, start the registry with `override`s and `await using`; there is no runner to call (see [End to end](#end-to-end)). To start several containers in a test, collect them as `AsyncDisposable[]` (a container is keys plus disposal) and dispose them newest first in an `afterEach` hook.
 
 Annotate config values: a `const` with `as const` keeps its literal types, and an override must then match them. Write `.value("cfg", cfg as Config)` or give the const a type, so a test can override with other values.
 
 ## Running a process
 
-`run(startable, serve, { signal })` from `@elysian/di/main` never touches `process`: use it in tests or when you own signal handling. `run` requires a signal (without one, only a failing `serve` could end the run); `runMain` does not. `startable` is a `Startable`: a registry with no needs, or any object with `start({ signal })` (see [Custom startables](#custom-startables)). The run has one stop channel, `options.signal`: `abort()` stops it with exit code 0, `abort(error)` fails it with 1. `run`:
-
-1. starts the startable (a failed start resolves exit code 1);
-2. awaits `serve(container, signal)`, so a long-running `serve` must settle when `signal` aborts (otherwise only `stopTimeout` ends the run);
-3. waits until `options.signal` aborts or `serve` fails. It waits for a stop even after `serve` resolves;
-4. runs the cleanup function `serve` returned, if any (e.g. `() => server.stop()`);
-5. disposes the container (a task a factory started stops there: see [Factory context](#factory-context));
-6. resolves the **exit code**, `0 | 1`.
-
-`serve` returns a cleanup function, not a disposable, because Bun's `server[Symbol.dispose]` is `stop(true)` and drops open connections, while `() => server.stop()` drains them. To close a server, return `() => server.close()`. Any other return value (a server instead of that function) is reported at once as `TypeError: serve must return a cleanup function or nothing, got object` and stops the run with exit code 1. For a script that ends by itself, skip `run`: use `await using c = await registry.start()`. To type `serve` apart from the call, use `Serve<ContainerOf<typeof app>>`:
-
-```ts
-import { Registry, type ContainerOf } from "@elysian/di";
-import { run, type Serve } from "@elysian/di/main";
-
-const app = new Registry().value("port", 3000);
-const serve: Serve<ContainerOf<typeof app>> = ({ port }) => {
-  const server = Bun.serve({ port, fetch: () => new Response("ok") });
-  return () => server.stop();
-};
-await run(app, serve, { signal: AbortSignal.timeout(1000) });
-```
-
-| Outcome                                                                       | Exit code |
-| ----------------------------------------------------------------------------- | --------- |
-| `abort()`, `AbortSignal.timeout()` or a non-`Error` reason, also during start | 0         |
-| `abort(error)` with an `Error` that is not an `AbortError` or `TimeoutError`  | 1         |
-| Start, `serve`, the cleanup or a disposer failed                              | 1         |
-| `serve` returned something other than a function or `undefined`               | 1         |
-| `stopTimeout` elapsed before the stop finished                                | 1         |
-
-`abort(error)` reports `error` to `onError` once, when it aborts; cleanup and dispose still run before `run` resolves 1. To end the run from a provider, create the `AbortController`, provide it as a key, and pass its signal. A vendor module prefixes the key (`queueStop`):
+The package never touches `process`: the entry point is plain platform code. Make the server the **last key**. Dispose runs newest first, so the server stops before what it reads, and a key added after it would start after the server already listens.
 
 ```ts
 import { Registry } from "@elysian/di";
-import { run } from "@elysian/di/main";
 
-const queueModule = new Registry<{ queueStop: AbortController }>().factory(
-  "queue",
-  ({ queueStop }) => ({
-    fail: (error: Error) => queueStop.abort(error), // ends the run with exit code 1
-  }),
-);
+const registry = new Registry().value("greeting", "hello");
 
-const controller = new AbortController();
-const exit = run(
-  new Registry().value("queueStop", controller).include(queueModule),
-  ({ queue }) => queue.fail(new Error("lost the broker")),
-  { signal: controller.signal, onError: () => {} },
-);
-console.log(await exit); // 1
-```
-
-### `runMain` and tests
-
-`runMain` is `run` plus process signals plus exit: it stops on `stopSignals` or `signal` (a second OS signal after any stop exits 1 at once), then calls `process.exit(code)`. It keeps the process alive until the run stops, even when `serve` holds no handle, so cleanup and dispose always run. A forced exit (`stopTimeout` elapsed, or a second signal) first reports an `Error` through `onError`, then exits 1: `stop took longer than stopTimeout (N ms)` (its `name` is `"TimeoutError"`) or `second SIGTERM while stopping`.
-
-| Option        | On        | Meaning                                                                                                          |
-| ------------- | --------- | ---------------------------------------------------------------------------------------------------------------- |
-| `signal`      | both      | Aborts to stop the run. Required by `run`; optional for `runMain`, which combines it with the OS signals.        |
-| `onError`     | both      | Receives every failure, and the error of a forced exit. Default `console.error`.                                 |
-| `stopTimeout` | both      | Milliseconds from the first stop (abort, OS signal, or a failing `serve`) until `run` resolves 1. Default: none. |
-| `stopSignals` | `runMain` | OS signals that stop the run. Default `SIGTERM`, `SIGINT`. A second one exits 1 at once.                         |
-
-To test `run`, give it an `AbortController` signal and abort it. To test `runMain`, run a script that signals its own process; it exits with the run's code:
-
-```ts
-import { Registry } from "@elysian/di";
-import { run, runMain } from "@elysian/di/main";
-
-const registry = new Registry().value("port", 3000);
 const stop = new AbortController();
-const exit = run(registry, () => {}, { signal: stop.signal });
-stop.abort();
-console.log(await exit); // 0
+const signals = ["SIGTERM", "SIGINT"];
+const onSignal = () => {
+  // Both handlers go: a second signal of either kind gets the OS default and ends the process.
+  for (const name of signals) process.off(name, onSignal);
+  stop.abort();
+};
+for (const name of signals) process.on(name, onSignal);
 
-setTimeout(() => process.kill(process.pid, "SIGTERM"), 50);
-await runMain(registry, () => {}); // exits 0
+await using container = await registry
+  .factory("server", ({ greeting }, { defer }) => {
+    const server = Bun.serve({
+      port: 3000,
+      fetch: () => new Response(greeting),
+    });
+    defer(() => server.stop()); // graceful: waits for in-flight requests
+    return { port: server.port }; // not the server: its own [Symbol.dispose] is a forced stop
+  })
+  .start({ signal: stop.signal });
+
+if (!stop.signal.aborted)
+  await new Promise((resolve) =>
+    stop.signal.addEventListener("abort", resolve, { once: true }),
+  );
 ```
+
+The factory returns `{ port }`, not the Bun server: the container would dispose a returned server with `server[Symbol.dispose]`, which is `stop(true)` and drops in-flight requests. `defer(() => server.stop())` drains them instead. An Elysia app has no disposer, so a factory may return it and `defer(() => app.stop())` (see [Recipe: Elysia](#recipe-elysia)).
+
+- **A failed start** rolls back what was built and rejects with a `ContainerError`; uncaught at top level, the runtime prints it and exits 1.
+- **A signal during start** rejects with `aborted` (see [Errors](#errors)): exit 1 unless you catch it.
+- **A second signal** of either kind gets the OS default and ends the process at once: the first one removed both handlers.
+- **After the signal**, the script ends and `await using` disposes the container: the server drains, then the keys it read close.
 
 ## End to end
 
-A `Db` with async setup, a shared logger, and a feature module that declares the keys it reads (`app.ts`). The test (`app.test.ts`) replaces `db`; `main.ts` runs the app.
+A `Db` with async setup, a shared logger, and a feature module that declares the keys it reads (`app.ts`). The test (`app.test.ts`) replaces `db`; `main.ts` starts the app and ends on a signal.
 
 ```ts
 // app.ts
@@ -306,22 +265,40 @@ test("lists users from the fake db", async () => {
 
 ```ts
 // main.ts
-import { runMain } from "@elysian/di/main";
 import { app } from "./app";
 
-await runMain(app, ({ users, logger }) => {
-  const timer = setInterval(() => logger.info(`${users.list().length}`), 1000);
-  return () => clearInterval(timer); // runs before the container disposes
-});
+const stop = new AbortController();
+const signals = ["SIGTERM", "SIGINT"];
+const onSignal = () => {
+  // Both handlers go: a second signal of either kind gets the OS default and ends the process.
+  for (const name of signals) process.off(name, onSignal);
+  stop.abort();
+};
+for (const name of signals) process.on(name, onSignal);
+
+await using container = await app
+  .factory("ticker", ({ users, logger }, { defer }) => {
+    const timer = setInterval(
+      () => logger.info(`${users.list().length}`),
+      1000,
+    );
+    defer(() => clearInterval(timer)); // last key: stops first
+    return timer;
+  })
+  .start({ signal: stop.signal });
+
+if (!stop.signal.aborted)
+  await new Promise((resolve) =>
+    stop.signal.addEventListener("abort", resolve, { once: true }),
+  );
 ```
 
 ## Recipe: Elysia
 
-With [Elysia](https://elysiajs.com), `runMain` starts the registry and hands `serve` the container; call each controller with it. Here `db` is a shared resource every controller reads. `ContainerOf` types the container from the registry (or from a function that builds one, sync or async). A controller typed `({ createTodo }: { createTodo: CreateTodo })` also accepts the whole container. `ContainerOf` is keys only: only the code that started the container can dispose it.
+With [Elysia](https://elysiajs.com), build the app from the container inside the last factory; call each controller with it. Here `db` is a shared resource every controller reads. `ContainerOf` types the container from the registry (or from a function that builds one, sync or async). A controller typed `({ createTodo }: { createTodo: CreateTodo })` also accepts the whole container. `ContainerOf` is keys only: only the code that started the container can dispose it.
 
 ```ts
 import { Registry, type ContainerOf } from "@elysian/di";
-import { runMain } from "@elysian/di/main";
 import { Elysia, t } from "elysia";
 
 class Db {
@@ -342,10 +319,29 @@ const todosController = ({ createTodo }: Pick<AppContainer, "createTodo">) =>
     ({ body }) => createTodo.run(body.title),
   );
 
-await runMain(registry, (container) => {
-  const app = new Elysia().use(todosController(container)).listen(3000);
-  return () => app.stop(); // then the container disposes
-});
+const createApp = (c: AppContainer) => new Elysia().use(todosController(c));
+
+const stop = new AbortController();
+const signals = ["SIGTERM", "SIGINT"];
+const onSignal = () => {
+  // Both handlers go: a second signal of either kind gets the OS default and ends the process.
+  for (const name of signals) process.off(name, onSignal);
+  stop.abort();
+};
+for (const name of signals) process.on(name, onSignal);
+
+await using container = await registry
+  .factory("server", (c, { defer }) => {
+    const app = createApp(c).listen(3000);
+    defer(() => app.stop()); // Elysia has no disposer, so returning the app is fine
+    return app;
+  })
+  .start({ signal: stop.signal });
+
+if (!stop.signal.aborted)
+  await new Promise((resolve) =>
+    stop.signal.addEventListener("abort", resolve, { once: true }),
+  );
 ```
 
 ## Publishing a module
@@ -457,10 +453,6 @@ console.log(c.payments.charge(100)); // sk_test 100
 await c[Symbol.asyncDispose](); // payments closed
 ```
 
-### Custom startables
-
-`Startable` is the narrow shape a custom startable implements: `{ start(options: { signal: AbortSignal }): Promise<AsyncDisposable> }`. `run` and `runMain` take a `Startable`, such as a `Registry` with no needs. `serve`'s `signal` aborts on any stop; pass it to long-running work. A custom startable stops cleanly when `start({ signal })` rejects with `signal.reason`, an `AbortError`, or an `aborted` `ContainerError` with no `disposeErrors`; any other rejection is a failure.
-
 ### Lifetime and key visibility
 
 One instance per key per `start()`: every reader of a key gets the same object, and two `start()` calls build two containers. Registration order is build order, and dispose runs in reverse: a reader comes after what it reads, so it is disposed while its dependencies are still open. Each provider gets its own copy of the deps keys built before it, so it cannot see later keys. The copy is shallow: a provider cannot add, replace or delete keys that others see (it can still mutate a shared object). What a provider can read depends on where its key is provided:
@@ -492,7 +484,7 @@ Returning a resource from a factory is enough, unless something after its constr
 
 | Message excerpt                                                                                                                                                                                                                                                                                       | Cause                                                                                                                                                                                                                                        | Fix                                                                                      |
 | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| `db is needed but never provided: provide it before its first reader, or include() this module in a host that provides it`                                                                                                                                                                            | `start()`, `run(registry)` or `ContainerOf<registry>` on a registry with needs (TS2741; two to five keys give TS2739)                                                                                                                        | Provide `db` before its first reader, or `include` the module in a host that provides it |
+| `db is needed but never provided: provide it before its first reader, or include() this module in a host that provides it`                                                                                                                                                                            | `start()` or `ContainerOf<registry>` on a registry with needs (TS2741; two to five keys give TS2739)                                                                                                                                         | Provide `db` before its first reader, or `include` the module in a host that provides it |
 | `Property 'db' does not exist on type 'Readonly<{}>'` (TS2339)                                                                                                                                                                                                                                        | An unannotated factory read a need                                                                                                                                                                                                           | Annotate `deps`, or declare the need on `new Registry<{ db: Db }>()`                     |
 | `db has the wrong type for this module: provide the type it reads` / `db has the wrong type for r: provide the type it reads`                                                                                                                                                                         | The host provides `db` with another type / an annotated factory or class `r` reads a provided key with a different type                                                                                                                      | Provide the type the module reads / annotate `r` with the provided type                  |
 | `db is already provided: prefix it, or override() it in tests` / `db is already provided: include a shared module once, or prefix the key`                                                                                                                                                            | A second provider for `db` / `include` of a module that provides a key the host has, including a key of either branch after `include(a ? b : c)`                                                                                             | Prefix the key, or `override` it in tests / include the shared module once               |
@@ -506,21 +498,19 @@ Returning a resource from a factory is enough, unless something after its constr
 
 ## API
 
-| Symbol                                                               | What it does                                                                                                                                              |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `new Registry()`                                                     | An empty registry.                                                                                                                                        |
-| `.value(key, value)`                                                 | Provides a ready value.                                                                                                                                   |
-| `.class(key, Cls)`                                                   | Provides `new Cls(deps)`; deps types come from the constructor. Generic or overloaded classes: use `.factory`.                                            |
-| `.factory(key, (deps, context) => value)`                            | Provides the (awaited) result of a function: async work, `context.signal`, `context.defer`, `context.own`.                                                |
-| `.include(module)`                                                   | Adds a module's keys. Keys cannot be renamed; see [Feature modules](#feature-modules).                                                                    |
-| `.override(key, fake)`                                               | Replaces a provided key with a value of its public shape, for tests.                                                                                      |
-| `.start({ signal? })`                                                | Builds every key; resolves the container (`Container` keys plus `[Symbol.asyncDispose]`), rejects a `ContainerError`.                                     |
-| `container[Symbol.asyncDispose]()` / `await using`                   | Disposes owned values newest first. Idempotent; see [Errors](#errors). Keys stay readable afterwards.                                                     |
-| `ContainerOf<R>`                                                     | Keys of the container a registry, or a (sync or async) function returning one, starts; no disposal.                                                       |
-| `Container<Provides>`, `FactoryContext`                              | Types only: `Container<Provides>` is `Readonly<Provides>`. The factory's second argument is `{ signal, defer, own }`.                                     |
-| `ContainerError`, `ContainerErrorCode`                               | The one error class and its `code` union; see [Errors](#errors).                                                                                          |
-| `run`, `runMain` from `@elysian/di/main`                             | Run a process until it is told to stop; `run` requires `{ signal }`. See [Running a process](#running-a-process).                                         |
-| `Startable`, `Serve`, `ServeCleanup`, `RunOptions`, `RunMainOptions` | Types of `@elysian/di/main`: `{ start({ signal }) }` resolving a disposable; `serve(container, signal)`; the cleanup function it may return; the options. |
+| Symbol                                             | What it does                                                                                                          |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `new Registry()`                                   | An empty registry.                                                                                                    |
+| `.value(key, value)`                               | Provides a ready value.                                                                                               |
+| `.class(key, Cls)`                                 | Provides `new Cls(deps)`; deps types come from the constructor. Generic or overloaded classes: use `.factory`.        |
+| `.factory(key, (deps, context) => value)`          | Provides the (awaited) result of a function: async work, `context.signal`, `context.defer`, `context.own`.            |
+| `.include(module)`                                 | Adds a module's keys. Keys cannot be renamed; see [Feature modules](#feature-modules).                                |
+| `.override(key, fake)`                             | Replaces a provided key with a value of its public shape, for tests.                                                  |
+| `.start({ signal? })`                              | Builds every key; resolves the container (`Container` keys plus `[Symbol.asyncDispose]`), rejects a `ContainerError`. |
+| `container[Symbol.asyncDispose]()` / `await using` | Disposes owned values newest first. Idempotent; see [Errors](#errors). Keys stay readable afterwards.                 |
+| `ContainerOf<R>`                                   | Keys of the container a registry, or a (sync or async) function returning one, starts; no disposal.                   |
+| `Container<Provides>`, `FactoryContext`            | Types only: `Container<Provides>` is `Readonly<Provides>`. The factory's second argument is `{ signal, defer, own }`. |
+| `ContainerError`, `ContainerErrorCode`             | The one error class and its `code` union; see [Errors](#errors).                                                      |
 
 ## Errors
 
@@ -556,16 +546,15 @@ Two cases:
 
 A `TypeError` (never a `ContainerError`) reports misuse:
 
-| Message                                                                                          | Cause                                                                                            |
-| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| `"then" is reserved: pick another key`                                                           | a provider for the key `then`                                                                    |
-| `"k" is already provided: prefix it, or override() it in tests`                                  | a second provider for `k`                                                                        |
-| `"k" was never provided: check the spelling`                                                     | `override("k", ...)` of an unknown key                                                           |
-| `"k" is already provided: include a shared module once, or prefix the key`                       | `include` of a module that provides a key the host has                                           |
-| `include() takes a Registry, got <type>`                                                         | `include` of something else (`null` is shown as `null`)                                          |
-| `this module comes from another copy of this DI package: list it in peerDependencies and dedupe` | `include` of a module built by another copy of the package                                       |
-| `defer() and own() of "k" work only while its factory runs`                                      | a `defer` or `own` call after the factory returned                                               |
-| `serve must return a cleanup function or nothing, got <type>`                                    | `serve` returned something other than a function or `undefined` (reported to `onError` by `run`) |
+| Message                                                                                          | Cause                                                      |
+| ------------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
+| `"then" is reserved: pick another key`                                                           | a provider for the key `then`                              |
+| `"k" is already provided: prefix it, or override() it in tests`                                  | a second provider for `k`                                  |
+| `"k" was never provided: check the spelling`                                                     | `override("k", ...)` of an unknown key                     |
+| `"k" is already provided: include a shared module once, or prefix the key`                       | `include` of a module that provides a key the host has     |
+| `include() takes a Registry, got <type>`                                                         | `include` of something else (`null` is shown as `null`)    |
+| `this module comes from another copy of this DI package: list it in peerDependencies and dedupe` | `include` of a module built by another copy of the package |
+| `defer() and own() of "k" work only while its factory runs`                                      | a `defer` or `own` call after the factory returned         |
 
 ## Limits
 

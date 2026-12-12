@@ -165,13 +165,8 @@ export class Registry<
     // Typing `this` puts one sentence per missing key in the error a registry with needs gets.
     // `object`, not `unknown`: an unbound `start()` (`const { start } = registry`) stays an error.
     this: [RequiredKeys<Needs>] extends [never] ? object : UnmetNeeds<Needs>,
-    // Guarded too: a structural `{ start(options) }` target skips the `this` check (`run(module)`).
-    // `as never`: with needs, the parameter type is a sentence, which `{}` is not.
-    options: [RequiredKeys<Needs>] extends [never]
-      ? { signal?: AbortSignal | undefined }
-      : UnmetNeedsError<Needs> = {} as never,
+    { signal }: { signal?: AbortSignal | undefined } = {},
   ): Promise<Container<Flat<Provides>> & AsyncDisposable> {
-    const { signal } = options as { signal?: AbortSignal | undefined };
     const providers = (this as Registry<Needs, Provides>).#providers;
     const container = await buildContainer(providers, signal);
     return container as Container<Flat<Provides>> & AsyncDisposable;

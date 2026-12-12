@@ -11,15 +11,11 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
-    "./main": {
-      "types": "./dist/main.d.ts",
-      "default": "./dist/main.js"
-    },
     "./package.json": "./package.json"
   },
   "scripts": {
     "test:node": "node test/node-smoke.mjs",
-    "test:deno": "deno run --allow-read --allow-run --allow-env test/node-smoke.mjs"
+    "test:deno": "deno run --allow-read test/node-smoke.mjs"
   },
   "engines": {
     "node": ">=24"

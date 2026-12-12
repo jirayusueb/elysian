@@ -36,7 +36,7 @@ function messageOf(cause: unknown): string {
   }
 }
 
-/** @internal A provider or `serve` that stopped on the signal: a stop, not a failure. */
+/** @internal A provider that stopped on the signal: a stop, not a failure. */
 export function isCleanStop(cause: unknown, signal: AbortSignal): boolean {
   if (!signal.aborted) return false;
   if (cause === signal.reason) return true;

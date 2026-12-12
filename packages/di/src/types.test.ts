@@ -1,6 +1,5 @@
 import * as api from "./index";
 import { type Container, type ContainerOf, Registry } from "./index";
-import { run, type Serve, type ServeCleanup, type Startable } from "./main";
 
 class Db {
   #state = 1;
@@ -588,73 +587,13 @@ export async function typeCases(): Promise<void> {
   use<unknown>(wider);
 
   const { signal } = new AbortController();
-  // run needs a signal: without one only a failing serve could end the run
-  // @ts-expect-error options are required
-  await run(ok, () => {});
-  // @ts-expect-error options.signal is required
-  await run(ok, () => {}, {});
-  const code: 0 | 1 = await run(ok, () => {}, { signal });
-  // @ts-expect-error run resolves 0 or 1, not any number
-  const anyCode: 2 = await run(ok, () => {}, { signal });
-  use<unknown>([code, anyCode]);
-  // @ts-expect-error a registry with needs cannot be run
-  await run(repoModule, () => {}, { signal });
+  // @ts-expect-error a registry with needs cannot start
+  void repoModule.start({ signal });
   // @ts-expect-error nor as one branch of a union
-  await run(Math.random() > 0.5 ? ok : repoModule, () => {}, { signal });
-  // the needs sentence is the expected type of the source argument itself
-  const needsSentence: Parameters<typeof run<typeof repoModule>>[0] =
-    "db is needed but never provided: provide it before its first reader, or include() this module in a host that provides it";
-  use(needsSentence);
-  // serve cannot return a disposable: return a cleanup function
-  await run(
-    new Registry().value("n", 1),
-    // @ts-expect-error a disposable is not a ServeCleanup
-    () => ({
-      async [Symbol.asyncDispose]() {},
-    }),
-    { signal },
-  );
-  // a registry without needs can run
-  await run(new Registry().value("n", 1), () => {}, { signal });
-  // Serve<ContainerOf<...>> compiles and run accepts it
-  const serveApp: Serve<ContainerOf<typeof ok>> = (c) => use(c);
-  await run(ok, serveApp, { signal });
-  // Startable is narrow: a registry with needs, or a start that needs more than a signal, does not fit
-  // @ts-expect-error a registry with needs is not Startable
-  const needy: Startable = repoModule;
-  use(needy);
-  const readyStartable: Startable = ok;
-  const handWritten: Startable = {
-    async start({ signal: s }) {
-      use(s);
-      return { async [Symbol.asyncDispose]() {} };
-    },
-  };
-  use([readyStartable, handWritten]);
-  const widerStart: Startable = {
-    // @ts-expect-error a start that needs more than a signal is not Startable
-    async start(o: { signal: AbortSignal; port: number }) {
-      use(o);
-      return { async [Symbol.asyncDispose]() {} };
-    },
-  };
-  use(widerStart);
-  await run(
-    {
-      // @ts-expect-error run checks Startable too: a start that takes a port would crash
-      start: async (port: number) => ({
-        p: port,
-        async [Symbol.asyncDispose]() {},
-      }),
-    },
-    () => {},
-    { signal },
-  );
+  void (Math.random() > 0.5 ? ok : repoModule).start({ signal });
   // @ts-expect-error Container is a type only: there is no runtime export
   use(api.Container);
   use<api.FactoryContext>(undefined as never);
-  const cleanup: ServeCleanup = () => {};
-  use(cleanup);
   use(new api.ContainerError("buildFailed", "a").disposeErrors);
 
   // a start error lists every missing key, one sentence per key

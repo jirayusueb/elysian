@@ -225,6 +225,28 @@ describe("start", () => {
   });
 });
 
+describe("entry point pattern", () => {
+  test("the server key is last, so dispose stops it before what it reads", async () => {
+    const log: string[] = [];
+    const stop = new AbortController();
+    const app = await new Registry()
+      .factory("db", (_deps, { defer }) => {
+        defer(() => void log.push("db"));
+        return { query: () => 1 };
+      })
+      .factory("server", ({ db }, { defer }) => {
+        defer(() => void log.push("server"));
+        return { port: db.query() };
+      })
+      .start({ signal: stop.signal });
+    expect(app.server.port).toBe(1);
+    stop.abort();
+    expect(log).toEqual([]);
+    await app[Symbol.asyncDispose]();
+    expect(log).toEqual(["server", "db"]);
+  });
+});
+
 describe("factory context", () => {
   test("signal is live during start and aborts with the outer signal", async () => {
     const controller = new AbortController();
