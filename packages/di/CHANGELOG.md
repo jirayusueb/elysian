@@ -4,7 +4,7 @@
 
 ### Patch Changes
 
-- First npm release. Version 0.1.0 was never published: npm had already reserved it through an earlier staged publish.
+- First release published from CI with npm trusted publishing. No code changes since 0.1.0.
 
 ## 0.1.0
 
