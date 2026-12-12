@@ -19,3 +19,4 @@
 2026-12-12 | review-only+feature | di v13, 7.1 plateau, clean | NR-1 DX-1 DX-2 WL-7 NR-7 CL-1
 2026-12-12 | review-only+feature | di v14 breaking, 7.0, clean | WL-2 NR-2 ALT-2 NR-1 CX-5 NR-4
 2026-12-12 | review-only+feature | di v15 breaking, 7.3, clean | WL-1 CL-3 CX-2 NR-1 NR-3 WL-7
+2026-12-12 | feature | di drop /main, server last key, clean | user-approved
