@@ -1,0 +1,17 @@
+{
+  "name": "@elysian/example-clean-architecture",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "dev": "bun --watch src/main.ts",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@elysian/di": "workspace:*",
+    "elysia": "2.0.0-rc.7"
+  },
+  "devDependencies": {
+    "@elysia/eden": "2.0.0-rc.2"
+  }
+}
