@@ -1,0 +1,5 @@
+# Round 8 triage (autopilot)
+
+Apply: CL-2 runMain keep-alive (Node exit 13); CX-1 forced exits reported via onError; WL-1 readers vs Provides only (order-independent needs, 9x cheaper); ALT-2/WL-6 positional diagnosis; WL-3 all-optional options bag rejected; WL-11 index-signature declared need; CX-3 NewKey wording; NR-2 NeverProvided wording (module/host); WL-9 aborted key; NR-1 JSDoc for type aliases; NR-6 RunMainOptions extends; NR-7 Container<Provides>; NR-4 README "past five"; NR-8 test names; CL-1/DX-4 needs are type-only; CL-3/4/5/6/7/8/9/10/11, ALT-3, WL-4, WL-7 README.
+Declined: ALT-1 closed declared needs (breaking, +20 type lines on the lowest-scoring axis); WL-2 single-param construct signature (splits Registry into value+type for a rare misuse); CX-4 ContainerOf branch; CX-5 optional-needs uniformity (owner call); DX-1 run(source) conditional param (needs Registry types in main); NR-3 message rewrite; NR-5 internal renames; WL-8 runMain signal; TS-2/TS-3.
+Escalate: CX-2 plain keyof for override (reverses sentence errors; measured better), DX-3 partial fakes, WL-4 rename on include.

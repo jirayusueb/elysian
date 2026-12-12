@@ -1,0 +1,6 @@
+# Round 11 triage (autopilot)
+
+Apply: ALT-1/DX-1 run headline overloads; CX-2/WL-3 serve cleanup function only [BREAKING]; NR-2 abstract class sentence; WL-9 ContainerOf async; WL-4 include duplicate runtime sentence; WL-5 include non-registry message; NR-3/NR-4 renames + FactoryDeps/FactoryNeeds + trick comments; NR-6 wording; CL-7 JSDoc; CX-4 options-bag reason; ALT-3 diagnostics.ts split (declined R10, re-raised; readability lowest axis).
+README: CL-1 .value fake rule; CL-2/CX-6 union same key; CL-3 structure; CL-4/5/6; NR-5 Host/Declare/Run terms; WL-1 prefix needs; WL-2 wrap third-party classes; WL-7 module factory plugin shape; WL-10 shallow copy; TS-1 unused chain kept; DX-3 ladder/advanced; DX-4; NR-7 generic Registry<N,P> errors.
+Declined: CX-1 conflicts at start (loses key name in literal case; dedupe just adopted R10), CX-5 drop getter guards (keeps rollback on hostile errors), TS-4 top-level types (exports suffice), ALT-2 decorate (no consumer), ALT-4 toPrimitive (no ask), DX-2 error position (unverified), TS-3 deps view (semantics).
+Escalate: NR-1 signal -> startSignal [BREAKING, arena v6 contract]; ALT-3(R10) per-key signal; WL-8 license (repo has none: owner choice); CX-3 drop index-signature deps [BREAKING]; R8-R9 escalations.

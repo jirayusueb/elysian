@@ -1,0 +1,6 @@
+# Round 14 triage (autopilot; breaking changes the panel converges on are applied)
+
+Apply: WL-1 (BLOCKER) IsAny for non-strict consumers; CL-3 + WL-3 required run signal [BREAKING]; CX-2 + WL-2 narrow exported Startable [BREAKING]; NR-1 Serve<C> unconstrained; NR-2; NR-3 IncludeArg; NR-4 startable/fake; NR-5 Provides/Reads; NR-6; NR-7; NR-8; WL-7 (raised R12, R14) brand-free copy sentence; CL-6 Elysia out of core JSDoc.
+README: CL-1 + CX-3 + DX-3 (three personas) Hello before Terms, matrices later, drop duplicate nav line; CL-2 End to end declares needs; CL-4 serve gets the disposable, run disposes; CL-5 vendor module term; CL-7 Type errors as a table; CL-8; CL-9; CL-10; ALT-1 order = build order, dispose reverse; WL-4; WL-5 three rules for the facade recipe; WL-8 why serve takes a function; required signal migration.
+Declined: DX-1 override sentence (oscillated R12->R13; keys list is the fix); DX-2 start() error shape (untested cost); CX-1 drop stopTimeout (WL/NR keep it; raised R13, R14 by one persona); CX-4 drop Container/ContainerErrorCode exports; CX-5 getter guards; CX-6 serve runtime check; CX-7 abstract sentence; WL-6 rename /main -> /run (churn, single persona); ALT-2 order-free (refuted by its own probe); TS sourcemaps (build config, not asked).
+Escalate: license + metadata (owner); /main subpath name if the owner wants it.

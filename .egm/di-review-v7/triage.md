@@ -1,0 +1,5 @@
+# Round 7 triage (autopilot)
+
+Apply: ALT-1/NR-2 per-step Flat (readable hovers, faster tsc); NR-1/ALT-3 start error lists every key; WL-1/CL-1 sentence covers root typo ("read but never provided"); ALT-2 declared needs visible to all providers; NR-3 signals->stopSignals; CX-2 cast-only codes -> TypeError (3 codes); NR-10 factory() wording; NR-4/5/6 test names and tombstones; NR-7 partial (buildContainer, watchedServe); NR-8 comments; NR-9 include JSDoc + Needs term; CL-2/CL-3/CL-4/CL-9/CL-10/CL-11, DX-2, TS-5 README.
+Declined: CX-3 optional class reads as needs (would reopen the option-bag deps leak WL-1 closed); CX-1 not reproduced on tsc 7.0.2 or tsrs (valid union include compiles); WL-1 positional-instance heuristic (false positives on function-typed deps; documented instead); DX-3 reader in order error (extra type param); TS-6 cascade; ALT-4 parallel start; ALT-5; ALT-6; ALT-7.
+Escalate (reverse decisions): WL-2 generic helpers / variance, WL-3 shared-module dedupe, DX-5 partial fakes, ALT-7 scoped namespaces.

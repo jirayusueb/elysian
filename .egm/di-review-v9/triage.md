@@ -1,0 +1,5 @@
+# Round 9 triage (autopilot)
+
+Apply: ALT-1/WL-1/CL-2 per-provider deps copy, container separate (unfrozen copy: frozen broke in-place option normalising); WL-2 isAbort by shape + peer-dep docs; CX-1 hybrid Unmet (1.8x); CX-2 stopTimeout into run; WL-6 serve may return a disposable; WL-3 AnyKey union; WL-4 non-literal conflicts; NR-2 declared-need sentence; NR-4 NeedsToProvide; NR-7 NamedKey; NR-9 #add/#set; NR-10 startAbort; NR-11 comments; CL-10 JSDoc; NR-1/CL-1/CL-3..9, ALT-3/4/5, TS-3 README.
+Declined: CX-3 delete options-bag rule [REVERSES DECISION]; CX-4 dispose re-entrancy; CX-5 ContainerOf fn form; CX-6 inline ServeCleanup (now a union); CX-7 defensive getters; CX-8 null prototype (needed for `__proto__` keys); NR-3 merge /main into root [BREAKING import path]; NR-8 rename addIfNew (renamed last round); ALT-2 concurrent group step; DX-1/DX-2/DX-3 error-position rewrites (cost on parameter types).
+Escalate: CX-3, NR-3, ALT-2 group step, CX-2-style plain keyof for override (from round 8).
