@@ -1,6 +1,6 @@
 {
   "name": "elysian-di",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Typed, zero-dependency dependency injection container for Bun, Node and Deno",
   "license": "MIT",
   "repository": {
