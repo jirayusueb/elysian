@@ -1,4 +1,4 @@
-# @elysian/di
+# elysian-di
 
 ## 0.1.0
 

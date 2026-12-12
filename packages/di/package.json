@@ -1,5 +1,5 @@
 {
-  "name": "@elysian/di",
+  "name": "elysian-di",
   "version": "0.1.0",
   "description": "Typed, zero-dependency dependency injection container for Bun, Node and Deno",
   "license": "MIT",

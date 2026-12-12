@@ -1,4 +1,4 @@
-import { Registry } from "@elysian/di";
+import { Registry } from "elysian-di";
 import { sessionTable } from "../../features/auth/infrastructure/schema/session-table";
 import { userTable } from "../../features/auth/infrastructure/schema/user-table";
 import { todoTable } from "../../features/todos/infrastructure/schema/todo-table";

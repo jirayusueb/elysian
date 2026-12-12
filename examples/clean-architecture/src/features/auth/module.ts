@@ -1,4 +1,4 @@
-import { Registry } from "@elysian/di";
+import { Registry } from "elysian-di";
 import { Authenticate } from "./application/usecase/authenticate";
 import { LoginUser } from "./application/usecase/login-user";
 import { LogoutUser } from "./application/usecase/logout-user";

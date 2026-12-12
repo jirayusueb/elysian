@@ -1,4 +1,4 @@
-import { Registry, type ContainerOf } from "@elysian/di";
+import { Registry, type ContainerOf } from "elysian-di";
 import { authModule } from "../features/auth/module";
 import { todosModule } from "../features/todos/module";
 import type { AppConfig } from "../shared/infrastructure/config";

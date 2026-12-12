@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { Registry } from "@elysian/di";
+import { Registry } from "elysian-di";
 import { coreModule } from "../../src/bootstrap/modules/core";
 
 // A CLI or worker composes fewer modules: no dbModule, so no Database is ever constructed.

@@ -1,4 +1,4 @@
-import { Registry } from "@elysian/di";
+import { Registry } from "elysian-di";
 import {
   ConsoleLogger,
   CryptoIds,

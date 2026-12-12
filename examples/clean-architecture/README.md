@@ -1,6 +1,6 @@
-# Clean Architecture with `@elysian/di`
+# Clean Architecture with `elysian-di`
 
-Feature-first Clean Architecture on Elysia 2 and Bun, following [this guide](https://gist.github.com/RezaOwliaei/477ed74fc77aa5df2a854789538dd79d). Wiring uses `@elysian/di` instead of `decorate` + `derive`.
+Feature-first Clean Architecture on Elysia 2 and Bun, following [this guide](https://gist.github.com/RezaOwliaei/477ed74fc77aa5df2a854789538dd79d). Wiring uses `elysian-di` instead of `decorate` + `derive`.
 
 Two features: `auth` (register, login, session lookup) and `todos` (create, list, complete for the signed-in user). SQLite via `bun:sqlite`.
 
@@ -39,7 +39,7 @@ tests/e2e/flow.test.ts     HTTP flow through app.handle, plus container override
 tests/e2e/eden.test.ts     the same flow through a typed Eden treaty client
 ```
 
-Dependencies point inward: presentation and infrastructure import application and domain; domain and application import neither `elysia` nor `@elysian/di`. Only `bootstrap/` and each feature's `module.ts` import `@elysian/di`.
+Dependencies point inward: presentation and infrastructure import application and domain; domain and application import neither `elysia` nor `elysian-di`. Only `bootstrap/` and each feature's `module.ts` import `elysian-di`.
 
 ## How DI is wired
 
