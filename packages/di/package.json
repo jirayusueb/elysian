@@ -1,6 +1,17 @@
 {
   "name": "@elysian/di",
-  "version": "0.0.0",
+  "version": "0.1.0",
+  "description": "Typed, zero-dependency dependency injection container for Bun, Node and Deno",
+  "license": "MIT",
+  "keywords": [
+    "dependency-injection",
+    "di",
+    "container",
+    "ioc",
+    "typescript",
+    "bun",
+    "elysia"
+  ],
   "type": "module",
   "sideEffects": false,
   "files": [
