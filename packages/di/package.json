@@ -3,6 +3,13 @@
   "version": "0.1.0",
   "description": "Typed, zero-dependency dependency injection container for Bun, Node and Deno",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jirayusueb/elysian.git",
+    "directory": "packages/di"
+  },
+  "homepage": "https://github.com/jirayusueb/elysian/tree/main/packages/di#readme",
+  "bugs": "https://github.com/jirayusueb/elysian/issues",
   "keywords": [
     "dependency-injection",
     "di",
